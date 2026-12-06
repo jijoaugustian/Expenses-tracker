@@ -1,0 +1,904 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Monthly Expense Tracker</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & RESET
+       ========================================================================= */
+    :root {
+      --bg: #F4F6F9;
+      --surface: #FFFFFF;
+      --surface-soft: #F8FAFC;
+      --border: #E2E8F0;
+      --border-light: #EEF2F6;
+      --text: #0F172A;
+      --text-muted: #64748B;
+      --text-light: #94A3B8;
+      --primary: #0F766E;
+      --primary-dark: #115E59;
+      --primary-light: #CCFBF1;
+      --primary-soft: #F0FDFA;
+      --amber: #D97706;
+      --amber-dark: #B45309;
+      --amber-soft: #FEF3C7;
+      --red: #DC2626;
+      --red-dark: #B91C1C;
+      --red-soft: #FEE2E2;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --radius-xl: 24px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 10px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #E8ECF2;
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.4;
+      overscroll-behavior-y: none;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* =========================================================================
+       2. APP SHELL & NAVIGATION
+       ========================================================================= */
+    .app-wrapper {
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background-color: var(--bg);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 32px rgba(15, 23, 42, 0.08);
+      overflow-x: hidden;
+    }
+
+    .main-content {
+      flex: 1;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      z-index: 30;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .bottom-nav-inner {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      height: 64px;
+      padding: 0 8px;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--text-light);
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: var(--radius-md);
+      transition: color 0.15s ease, transform 0.1s ease;
+    }
+
+    .nav-btn:active {
+      transform: scale(0.95);
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    /* =========================================================================
+       3. ANIMATIONS & UTILITIES
+       ========================================================================= */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .view-enter {
+      animation: fadeUp 0.18s ease-out;
+    }
+
+    .section-pad {
+      padding: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* =========================================================================
+       4. TOP MONTHLY BUDGET HEADER (CALENDAR TAB)
+       ========================================================================= */
+    .budget-header {
+      background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
+      color: #FFFFFF;
+      padding: 20px 18px 22px;
+      border-radius: 0 0 26px 26px;
+      box-shadow: var(--shadow-md);
+      transition: background 0.25s ease;
+    }
+
+    .budget-header.status-warn {
+      background: linear-gradient(135deg, #D97706 0%, #EA580C 100%);
+    }
+
+    .budget-header.status-over {
+      background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
+    }
+
+    .budget-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .budget-label-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .budget-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      font-size: 11px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .budget-hero-amount {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+      line-height: 1.15;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .glass-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .glass-btn:active {
+      transform: scale(0.95);
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .budget-progress-box {
+      background: rgba(0, 0, 0, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      margin-bottom: 14px;
+    }
+
+    .budget-stats-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .budget-stats-row strong {
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #FFFFFF;
+      transition: width 0.3s ease;
+    }
+
+    .budget-cta-banner {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      padding: 11px 13px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px dashed rgba(255, 255, 255, 0.48);
+      color: #FFFFFF;
+      font-size: 12px;
+    }
+
+    .budget-cta-banner span:last-child {
+      font-weight: 700;
+      text-decoration: underline;
+      flex-shrink: 0;
+    }
+
+    .month-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: var(--radius-md);
+      padding: 5px;
+    }
+
+    .month-arrow-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      transition: background 0.15s ease;
+    }
+
+    .month-arrow-btn:active {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .month-title-box {
+      text-align: center;
+    }
+
+    .month-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .month-subtitle {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* =========================================================================
+       5. CALENDAR GRID
+       ========================================================================= */
+    .calendar-card {
+      padding: 12px;
+    }
+
+    .weekdays-grid, .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .weekdays-grid {
+      margin-bottom: 8px;
+    }
+
+    .weekday-label {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-light);
+    }
+
+    .weekday-label.sun {
+      color: #EF4444;
+    }
+
+    .day-cell-empty {
+      height: 60px;
+      border-radius: 11px;
+      background: #F8FAFC;
+    }
+
+    .day-cell {
+      height: 60px;
+      padding: 5px 2px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .day-cell:active {
+      transform: scale(0.94);
+    }
+
+    .day-cell.has-expense {
+      border-color: #CBD5E1;
+    }
+
+    .day-cell.is-today {
+      background: var(--primary-soft);
+      border: 2px solid var(--primary);
+    }
+
+    .day-num {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1;
+      margin-top: 2px;
+    }
+
+    .day-cell.is-today .day-num {
+      color: var(--primary);
+      font-weight: 800;
+    }
+
+    .day-amount-pill {
+      width: 100%;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      background: var(--primary-light);
+      border-radius: 6px;
+      padding: 2px 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.1;
+    }
+
+    .day-dot-spacer {
+      height: 6px;
+    }
+
+    .helper-bar {
+      margin-top: 14px;
+      background: var(--primary-soft);
+      border: 1px solid #99F6E4;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .helper-bar p {
+      font-size: 12px;
+      color: #134E4A;
+      font-weight: 500;
+    }
+
+    .btn-primary-sm {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary-sm:active {
+      background: var(--primary-dark);
+      transform: scale(0.96);
+    }
+
+    /* =========================================================================
+       6. DAILY EXPENSE VIEW
+       ========================================================================= */
+    .day-sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .day-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .back-btn:active {
+      transform: scale(0.96);
+    }
+
+    .day-total-box {
+      text-align: right;
+    }
+
+    .day-total-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-light);
+      display: block;
+    }
+
+    .day-total-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .day-switcher {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 4px;
+    }
+
+    .day-arrow-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+    }
+
+    .day-arrow-btn:active {
+      transform: scale(0.94);
+      color: var(--primary);
+    }
+
+    .day-date-center {
+      text-align: center;
+    }
+
+    .day-date-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .today-tag {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    .budget-pill {
+      width: 100%;
+      margin-top: 9px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      border: 1px solid #99F6E4;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .budget-pill.warn {
+      background: var(--amber-soft);
+      border-color: #FCD34D;
+      color: var(--amber-dark);
+    }
+
+    .budget-pill.over {
+      background: var(--red-soft);
+      border-color: #FCA5A5;
+      color: var(--red-dark);
+    }
+
+    .budget-pill.empty {
+      background: var(--surface-soft);
+      border: 1px dashed #CBD5E1;
+      color: var(--text-muted);
+    }
+
+    /* Expense Form */
+    .form-card {
+      padding: 16px;
+    }
+
+    .form-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .form-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .cancel-edit-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+    }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .cat-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+
+    .cat-chip:active {
+      transform: scale(0.97);
+    }
+
+    .cat-chip.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+
+    .cat-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .cat-chip-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .input-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .rupee-prefix {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-light);
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .amount-input {
+      padding-left: 36px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-submit:active {
+      background: var(--primary-dark);
+      transform: scale(0.98);
+    }
+
+    /* Expense List Cards */
+    .section-heading {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .expense-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .expense-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .expense-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .expense-badge-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .expense-info {
+      min-width: 0;
+    }
+
+    .expense-cat {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .expense-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .expense-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .expense-amt {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .icon-action-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--bg);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-action-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-action-btn.edit:hover {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+    }
+
+    .icon-action-btn.delete:hover {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed #CBD5E1;
+      border-radius: var(--radius-lg);
+      padding: 28px 18px;
+      text-align: center;
+    }
+
+    .empty-state-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .empty-state-sub {
+      font-size: 12px;
+      color: var(--text-light);
+      margin-top: 4px;
+    }
+
+    /* =========================================================================
+       7. SUMMARY TAB
+       ========================================================================= */
+    .page-header {
+      margin-bottom: 14px;
+    }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .page-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .chip-row {
+    
